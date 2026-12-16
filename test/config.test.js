@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { validateConfig, loadConfig, ConfigError, collectSecrets, expandEnv } from '../src/config.js';
 
 const TOKEN = '123456789:AAH-test_token_value_abcdefghijklmnop';
@@ -144,4 +145,20 @@ test('collectSecrets finds tokens, webhook URLs and header values', () => {
   for (const s of [TOKEN, 'https://discord.com/api/webhooks/1/xyz', 'https://hooks.example/in', 'key-123456', 'Bearer abcdef123', 's3cretpass']) {
     assert.ok(secrets.includes(s), `missing secret ${s}`);
   }
+});
+
+test('the shipped sites.example.json is valid', async () => {
+  const file = fileURLToPath(new URL('../sites.example.json', import.meta.url));
+  const cfg = await loadConfig(file, {
+    env: {
+      API_HEALTH_TOKEN: 'health-token',
+      TELEGRAM_BOT_TOKEN: TOKEN,
+      TELEGRAM_CHAT_ID: '-1001234567890',
+      SLACK_WEBHOOK_URL: 'https://hooks.slack.com/services/T000/B000/XXXX',
+      DISCORD_WEBHOOK_URL: 'https://discord.com/api/webhooks/1/abc',
+      HOOK_API_KEY: 'key-abcdef',
+    },
+  });
+  assert.equal(cfg.sites.length, 5);
+  assert.deepEqual(cfg.notifiers.map((n) => n.type), ['console', 'telegram', 'slack', 'discord', 'webhook']);
 });

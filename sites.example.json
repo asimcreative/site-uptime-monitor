@@ -1,0 +1,57 @@
+{
+  "concurrency": 5,
+  "timezone": "Asia/Karachi",
+  "stateFile": ".uptime-state.json",
+  "historyFile": ".uptime-history.json",
+  "historyDays": 30,
+
+  "defaults": {
+    "timeoutMs": 10000,
+    "retries": 1,
+    "retryDelayMs": 2000,
+    "failureThreshold": 2,
+    "expectedStatus": "200-399"
+  },
+
+  "sites": [
+    {
+      "name": "Company website",
+      "url": "https://www.example.com/"
+    },
+    {
+      "name": "Client shop (WooCommerce)",
+      "url": "https://shop.example.com/",
+      "contains": "Add to cart",
+      "notContains": "Error establishing a database connection"
+    },
+    {
+      "name": "Client API health",
+      "url": "https://api.example.com/health",
+      "expectedStatus": 200,
+      "contains": "\"status\":\"ok\"",
+      "timeoutMs": 5000,
+      "headers": { "Authorization": "Bearer ${API_HEALTH_TOKEN}" }
+    },
+    {
+      "name": "Old domain redirect",
+      "url": "http://example.org/",
+      "followRedirects": false,
+      "expectedStatus": [301, 308],
+      "method": "HEAD"
+    },
+    {
+      "name": "Payment gateway callback",
+      "url": "https://pay.example.com/ping",
+      "failureThreshold": 3,
+      "remindEveryMinutes": 60
+    }
+  ],
+
+  "notifiers": [
+    { "type": "console" },
+    { "type": "telegram", "botToken": "${TELEGRAM_BOT_TOKEN}", "chatId": "${TELEGRAM_CHAT_ID}" },
+    { "type": "slack", "webhookUrl": "${SLACK_WEBHOOK_URL}" },
+    { "type": "discord", "webhookUrl": "${DISCORD_WEBHOOK_URL}", "username": "Uptime" },
+    { "type": "webhook", "url": "https://hooks.example.com/uptime", "headers": { "X-Api-Key": "${HOOK_API_KEY}" } }
+  ]
+}
