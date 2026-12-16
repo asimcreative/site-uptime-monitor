@@ -1,0 +1,34 @@
+# Changelog
+
+All notable changes to this project are documented here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
+[Semantic Versioning](https://semver.org/).
+
+## 1.0.0 - 2026-12-16
+
+First public release.
+
+### Added
+
+- CLI `site-uptime-monitor` (`bin/monitor.js`) with `--config`, `--once`,
+  `--watch <seconds>`, `--json`, `--quiet`, `--summary`, `--notify`,
+  `--test-notify`, `--help` and `--version`.
+- HTTP checks using the built-in `fetch`: method, headers, body, expected
+  status codes/ranges/classes, `contains` and `notContains` keyword checks,
+  redirect control, per-attempt timeout that also covers the body, and retries
+  within a run.
+- State machine that alerts only on transitions: `DOWN` after
+  `failureThreshold` failed runs in a row, `RECOVERED` with downtime, and
+  optional `STILL DOWN` reminders.
+- State persisted between runs with atomic writes, plus a lock file against
+  overlapping cron runs.
+- Notifiers: console, Telegram (Bot API `sendMessage`), Slack and Discord
+  incoming webhooks, and a generic JSON webhook. Several changes in one run
+  are sent as a single digest message. Failed deliveries are retried once.
+- Rolling, size-bounded hourly history and `--summary` report with uptime %
+  over 24h / 7d / 30d, average response time, incidents and downtime.
+- `${ENV_VAR}` expansion in the config, and redaction of tokens, webhook
+  URLs and header values in all log output.
+- Config validation that reports every problem at once, with its location.
+- Exit codes: `0` all up, `1` a site is down, `2` error.
+- Test suite with `node --test` against local HTTP servers.
