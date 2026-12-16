@@ -1,0 +1,560 @@
+# site-uptime-monitor
+
+**Keep an eye on dozens of client websites from one small config file. Get a
+message when a site goes down and another when it comes back, with the
+downtime. Nothing in between, so the alerts stay worth reading.**
+
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+![Node.js 20+](https://img.shields.io/badge/node-%3E%3D20-339933?logo=node.js&logoColor=white)
+![Dependencies: 0](https://img.shields.io/badge/dependencies-0-brightgreen)
+![Tests: node:test](https://img.shields.io/badge/tests-node%3Atest-brightgreen)
+
+```text
+[DOWN: Client shop (WooCommerce)]
+DOWN  Client shop (WooCommerce)
+URL: https://shop.example.com/
+Reason: Keyword "Add to cart" not found in response
+Failing since: 2026-12-16 14:02:00 GMT+5 (2 failed checks)
+
+[RECOVERED: Client shop (WooCommerce)]
+RECOVERED  Client shop (WooCommerce)
+URL: https://shop.example.com/
+Downtime: 12m 30s (down since 2026-12-16 14:02:00 GMT+5)
+Now: HTTP 200 in 231 ms
+```
+
+## Features
+
+- **Alerts on state changes only.** One `DOWN` message, one `RECOVERED`
+  message with the downtime. A site that stays down for six hours does not
+  send 360 messages. Optional reminders if you want them.
+- **No false alarms from one slow request.** Failed checks are retried within
+  the run, and a site is only marked down after N failed runs in a row.
+- **More than "is it 200?"**: expected status codes or ranges, a `contains`
+  keyword that must be on the page, and a `notContains` check that catches
+  the "Error establishing a database connection" page your host serves
+  with status 200.
+- **Built for cron.** One run per minute. State lives in a JSON file between
+  runs, and a lock file stops overlapping runs. A `--watch` loop is there
+  if you would rather keep a process running.
+- **Notifiers:** console, Telegram, Slack, Discord and any JSON webhook,
+  several at once. If several sites change state in the same run, you get
+  one digest message.
+- **Daily summary**: `--summary` lists uptime % (24h / 7d / 30d), average
+  response time and incidents per site. The history file is a rolling,
+  size-bounded set of hourly buckets.
+- **Scriptable**: `--json` output and documented exit codes.
+- **Secrets stay out of logs.** Use `${ENV_VAR}` placeholders in the config.
+  Bot tokens, webhook URLs and header values are redacted from every log
+  line.
+- **Zero dependencies.** It uses only what ships with Node.js 20+
+  (`fetch`, `node:test`).
+
+---
+
+## Contents
+
+- [Quick start](#quick-start)
+- [How it works](#how-it-works)
+- [Command line](#command-line)
+- [Configuration reference](#configuration-reference)
+- [Notifiers](#notifiers)
+- [Examples](#examples)
+- [Running it on a schedule](#running-it-on-a-schedule)
+- [Files it writes](#files-it-writes)
+- [Using it as a library](#using-it-as-a-library)
+- [Troubleshooting](#troubleshooting)
+- [Development](#development)
+- [License](#license)
+
+---
+
+## Quick start
+
+Requires **Node.js 20 or newer**.
+
+```bash
+# 1. Get the code (or: npm install -g site-uptime-monitor)
+git clone https://github.com/asimcreative/site-uptime-monitor.git
+cd site-uptime-monitor
+
+# 2. Create your config from the example and edit the site list
+cp sites.example.json sites.json
+
+# 3. Put secrets in the environment, not in the file
+export TELEGRAM_BOT_TOKEN="123456789:AA..."
+export TELEGRAM_CHAT_ID="-1001234567890"
+
+# 4. Check the notifiers work, then run a check pass
+node bin/monitor.js --config sites.json --test-notify
+node bin/monitor.js --config sites.json
+```
+
+Output of a check pass:
+
+```text
+UP        200   231 ms  Company website            https://www.example.com/
+UP        200   412 ms  Client shop (WooCommerce)  https://shop.example.com/
+FAIL 1/2  503    88 ms  Client API health          https://api.example.com/health  HTTP 503 (expected 200)
+UP        301    95 ms  Old domain redirect        http://example.org/
+4 sites: 3 up, 1 failing (checked in 0.4s)
+```
+
+`FAIL 1/2` means the check failed once. The site is reported `DOWN` only if
+the next run fails too, because the default `failureThreshold` is 2.
+
+Once installed as a package, the command is `site-uptime-monitor`:
+
+```bash
+npx site-uptime-monitor --config sites.json
+# or straight from GitHub
+npx github:asimcreative/site-uptime-monitor --config sites.json
+```
+
+## How it works
+
+Each site moves through a small state machine. Only the rows marked
+"alert" send a notification:
+
+```text
+ UNKNOWN --(first ok run)----------------------> UP         no alert
+ UP / UNKNOWN --(failureThreshold failed runs)-> DOWN       alert: DOWN
+ DOWN --(still failing)------------------------> DOWN       silent (or STILL DOWN reminder)
+ DOWN --(first ok run)-------------------------> UP         alert: RECOVERED + downtime
+```
+
+- A **check** is one HTTP request. A check fails on a network error, a timeout,
+  an unexpected status code, or a failed `contains`/`notContains` test.
+- Within one **run**, a failed check is retried `retries` times, waiting
+  `retryDelayMs` in between. The run counts as failed only if every attempt
+  fails.
+- After `failureThreshold` failed runs in a row the site becomes `DOWN` and
+  you get one alert. Downtime is measured from the **first** failed run, not
+  from when the alert went out.
+- The first successful run after that sends `RECOVERED` with the total
+  downtime.
+- With `remindEveryMinutes` set, a site that stays down sends a
+  `STILL DOWN` reminder at that interval.
+
+If notifications fail (for example Telegram is unreachable), each one is
+retried once and the error is logged. State is saved after the notification
+attempt, so if the process is killed in between, the alert is sent again on
+the next run instead of being lost.
+
+## Command line
+
+```text
+site-uptime-monitor [--config sites.json] [options]
+
+  -c, --config <file>     Config file (default: ./sites.json)
+      --once              Run a single check pass and exit (default)
+  -w, --watch <seconds>   Keep running, checking every <seconds> (min 5)
+      --json              Print machine-readable JSON to stdout
+                          (one JSON object per line in --watch mode)
+  -q, --quiet             Do not print the results table
+      --summary           Print uptime % per site from the history file
+      --notify            With --summary: also send it to the notifiers
+      --test-notify       Send a test message to every notifier and exit
+  -h, --help              Show this help
+  -v, --version           Show the version
+```
+
+### Exit codes
+
+| Code | Meaning |
+| ---- | ------- |
+| `0`  | Every site is up. A site that has failed fewer than `failureThreshold` times in a row still counts as up. |
+| `1`  | At least one site is `DOWN` (confirmed, i.e. past its failure threshold). |
+| `2`  | Config, usage or runtime error, a notifier failed during `--test-notify` or `--summary --notify`, or the run was skipped because another run holds the lock. |
+
+So you can chain it in shell scripts:
+
+```bash
+site-uptime-monitor --config sites.json --quiet || echo "something is down"
+```
+
+## Configuration reference
+
+The config is a JSON file. Relative paths in it are resolved against the
+directory of the config file, not the current directory. Any string can
+contain `${VAR}` placeholders, which are filled in from the environment.
+If a referenced variable is missing, that is a config error.
+
+All validation problems are reported together, with their location:
+
+```text
+error: Invalid configuration in /srv/monitor/sites.json:
+  - sites[2] (Client API health).expectedStatus: invalid status spec "ok" (use 200, "200-399" or "2xx")
+  - notifiers[1] (telegram).botToken: environment variable TELEGRAM_BOT_TOKEN is not set
+```
+
+### Top level
+
+| Key | Type | Default | Description |
+| --- | ---- | ------- | ----------- |
+| `sites` | array | **required** | Sites to check. Each entry is a site object or just a URL string. |
+| `notifiers` | array | `[{"type":"console"}]` | Where alerts go. See [Notifiers](#notifiers). Use `[]` for none. |
+| `defaults` | object | `{}` | Default values for every site option below. |
+| `concurrency` | integer | `5` | Maximum number of sites checked at the same time (1-100). |
+| `timezone` | string | `"UTC"` | IANA time zone for times in messages, e.g. `"Asia/Karachi"`. |
+| `stateFile` | string | `.uptime-state.json` | Current state per site. |
+| `historyFile` | string | `.uptime-history.json` | Rolling history used by `--summary`. |
+| `historyDays` | integer | `30` | How many days of history to keep (1-366). |
+| `userAgent` | string | `site-uptime-monitor/1.0.0 (+repo URL)` | User-Agent header sent with checks. |
+
+### Site options
+
+These can go on each site, or in `defaults` to apply them to every site.
+
+| Key | Type | Default | Description |
+| --- | ---- | ------- | ----------- |
+| `url` | string | **required** | `http://` or `https://` URL. `https://user:pass@host/` becomes a Basic auth header. |
+| `name` | string | the URL | Display name. It also identifies the site in the state file, so names must be unique. |
+| `method` | string | `"GET"` | `GET`, `HEAD`, `POST`, `PUT`, `PATCH`, `DELETE` or `OPTIONS`. |
+| `headers` | object | `{}` | Extra request headers. Merged with `defaults.headers`. |
+| `body` | string | none | Request body for `POST`/`PUT`/`PATCH`/`DELETE`. |
+| `expectedStatus` | number, string or array | `"200-399"` | Accepted status codes: `200`, `"200-399"`, `"2xx"` or a mix, e.g. `[200, "3xx"]`. |
+| `contains` | string | none | Text that must appear in the response body. Case-sensitive. The first 2 MB are searched. |
+| `notContains` | string | none | Text that must **not** appear in the response body. |
+| `followRedirects` | boolean | `true` | Set to `false` to check the redirect response itself, e.g. `expectedStatus: 301`. |
+| `timeoutMs` | integer | `10000` | Time allowed per attempt, including reading the body (100-300000). |
+| `retries` | integer | `1` | Extra attempts within one run before the run counts as failed (0-10). |
+| `retryDelayMs` | integer | `2000` | Pause between attempts (0-60000). |
+| `failureThreshold` | integer | `2` | Failed runs in a row before the site is marked `DOWN` (1-100). |
+| `remindEveryMinutes` | integer | `0` | Send a `STILL DOWN` reminder at this interval. `0` turns reminders off. |
+
+> **Picking values for cron every minute:** `retries: 1` with
+> `failureThreshold: 2` means a site must fail 4 requests over about 2 minutes
+> before you are alerted. Use `failureThreshold: 1` for sites where every
+> minute counts, and `3` or more for flaky shared hosting.
+
+## Notifiers
+
+You can list as many notifiers as you like. Every notifier also accepts
+`timeoutMs` (default `10000`).
+
+| `type` | Required keys | Optional keys | What is sent |
+| ------ | ------------- | ------------- | ------------ |
+| `console` | none | none | Prints alerts to stdout (stderr when `--json` is used). |
+| `telegram` | `botToken`, `chatId` | `apiBase`, `messageThreadId`, `disableNotification` | Bot API `sendMessage` with `parse_mode: "HTML"`. |
+| `slack` | `webhookUrl` | none | Incoming webhook, JSON `{ "text": ... }`. |
+| `discord` | `webhookUrl` | `username` | Webhook, JSON `{ "content": ... }` with mentions disabled, trimmed to 2000 characters. |
+| `webhook` | `url` | `headers` | Generic JSON POST, see the payload below. |
+
+### Telegram
+
+1. Talk to [@BotFather](https://t.me/BotFather), send `/newbot`, and copy the
+   token (`123456789:AA...`).
+2. Add the bot to your group or channel, or send it a direct message.
+3. Open `https://api.telegram.org/bot<token>/getUpdates` in a browser and copy
+   `chat.id` from the response. Group IDs start with `-100`.
+4. Set it up and test:
+
+```json
+{ "type": "telegram", "botToken": "${TELEGRAM_BOT_TOKEN}", "chatId": "${TELEGRAM_CHAT_ID}" }
+```
+
+```bash
+node bin/monitor.js --config sites.json --test-notify
+```
+
+For forum-style groups, `messageThreadId` posts into a specific topic.
+`apiBase` lets you point at a self-hosted Bot API server.
+
+### Slack
+
+Create an app with **Incoming Webhooks** enabled, add a webhook to a channel,
+and use its URL:
+
+```json
+{ "type": "slack", "webhookUrl": "${SLACK_WEBHOOK_URL}" }
+```
+
+### Discord
+
+In the channel settings, open **Integrations > Webhooks > New Webhook** and
+copy the URL:
+
+```json
+{ "type": "discord", "webhookUrl": "${DISCORD_WEBHOOK_URL}", "username": "Uptime" }
+```
+
+### Generic webhook
+
+```json
+{ "type": "webhook", "url": "https://hooks.example.com/uptime", "headers": { "X-Api-Key": "${HOOK_API_KEY}" } }
+```
+
+Every message is a `POST` with `Content-Type: application/json`:
+
+```json
+{
+  "source": "site-uptime-monitor",
+  "kind": "alert",
+  "title": "DOWN: Client shop (WooCommerce)",
+  "text": "DOWN  Client shop (WooCommerce)\nURL: https://shop.example.com/\nReason: ...",
+  "data": {
+    "events": [
+      {
+        "type": "down",
+        "site": { "name": "Client shop (WooCommerce)", "url": "https://shop.example.com/" },
+        "at": "2026-12-16T09:03:00.000Z",
+        "downSince": "2026-12-16T09:02:00.000Z",
+        "error": "Keyword \"Add to cart\" not found in response",
+        "statusCode": 200,
+        "consecutiveFailures": 2
+      }
+    ]
+  },
+  "sentAt": "2026-12-16T09:03:01.112Z"
+}
+```
+
+`kind` is `alert`, `summary` (in that case `data` is the summary object from
+`--summary --json`) or `test`. Event `type` is `down`, `recovered` (with
+`downtimeMs`, `statusCode`, `responseTime`) or `reminder`. Any response other
+than 2xx counts as a failed delivery.
+
+## Examples
+
+### WordPress / WooCommerce site
+
+A homepage can return 200 and still be broken. Checking for content catches
+that:
+
+```json
+{
+  "name": "Client shop",
+  "url": "https://shop.example.com/",
+  "contains": "Add to cart",
+  "notContains": "Error establishing a database connection"
+}
+```
+
+### JSON health endpoint with a token
+
+```json
+{
+  "name": "API",
+  "url": "https://api.example.com/health",
+  "expectedStatus": 200,
+  "contains": "\"status\":\"ok\"",
+  "headers": { "Authorization": "Bearer ${API_HEALTH_TOKEN}" }
+}
+```
+
+### Make sure an old domain still redirects
+
+```json
+{ "name": "Old domain", "url": "http://old.example.com/", "method": "HEAD", "followRedirects": false, "expectedStatus": [301, 308] }
+```
+
+### Lots of sites, same settings
+
+```json
+{
+  "defaults": { "failureThreshold": 3, "timeoutMs": 15000 },
+  "sites": [
+    "https://client-one.example",
+    "https://client-two.example",
+    "https://client-three.example"
+  ]
+}
+```
+
+### JSON output for scripts
+
+```bash
+node bin/monitor.js --config sites.json --json | jq '.sites[] | select(.ok | not) | .name'
+```
+
+```json
+{
+  "timestamp": "2026-12-16T09:03:00.000Z",
+  "durationMs": 412,
+  "totals": { "sites": 4, "up": 3, "failing": 0, "down": 1 },
+  "sites": [
+    {
+      "name": "Client API health",
+      "url": "https://api.example.com/health",
+      "ok": false,
+      "status": "DOWN",
+      "label": "DOWN",
+      "statusCode": 503,
+      "responseTime": 88,
+      "error": "HTTP 503 (expected 200)",
+      "attempts": 2,
+      "consecutiveFailures": 2,
+      "downSince": "2026-12-16T09:02:00.000Z",
+      "event": "down"
+    }
+  ],
+  "events": [ { "type": "down", "...": "..." } ],
+  "notifications": { "sent": ["console", "telegram"], "failed": [] }
+}
+```
+
+### Daily summary
+
+```bash
+node bin/monitor.js --config sites.json --summary            # print it
+node bin/monitor.js --config sites.json --summary --notify   # and send it
+node bin/monitor.js --config sites.json --summary --json     # raw numbers
+```
+
+```text
+Uptime summary: 3/4 sites up
+
+Site                       Now      24h      7d     30d  Avg 24h  Incidents 24h
+Company website            UP      100%  99.98%  99.99%   228 ms              0
+Client shop (WooCommerce)  UP    99.30%  99.85%  99.95%   405 ms              1
+Client API health          DOWN  97.91%  99.70%  99.90%    91 ms              1
+Old domain redirect        UP      100%    100%    100%    97 ms              0
+
+Overall 24h uptime: 99.30%
+Currently DOWN: Client API health (HTTP 503 (expected 200))
+Downtime in last 24h: Client shop (WooCommerce) 10m, Client API health 30m
+Generated 2026-12-16 09:00:00 GMT+5
+```
+
+Uptime is the share of successful runs. It is calculated from whole hourly
+buckets, so "24h" means the current hour plus the previous 23. Percentages are
+rounded down, so a site that missed checks never shows `100%`.
+
+## Running it on a schedule
+
+### cron (Linux, macOS, most VPS and cPanel servers)
+
+```cron
+# Secrets can be defined at the top of the crontab
+TELEGRAM_BOT_TOKEN=123456789:AA...
+TELEGRAM_CHAT_ID=-1001234567890
+
+# Check every minute
+* * * * * cd /opt/site-uptime-monitor && /usr/bin/node bin/monitor.js --config sites.json --quiet >> monitor.log 2>&1
+
+# Daily summary at 09:00
+0 9 * * * cd /opt/site-uptime-monitor && /usr/bin/node bin/monitor.js --config sites.json --summary --notify >> monitor.log 2>&1
+```
+
+Use the full path to `node` (`which node`), because cron runs with a minimal
+`PATH`. If you use nvm, that path looks like
+`/home/you/.nvm/versions/node/v22.x/bin/node`. On cPanel, add the same
+commands under **Cron Jobs**.
+
+### Windows Task Scheduler
+
+Create a small wrapper, for example `C:\monitor\run-monitor.cmd`:
+
+```bat
+@echo off
+set TELEGRAM_BOT_TOKEN=123456789:AA...
+set TELEGRAM_CHAT_ID=-1001234567890
+cd /d C:\monitor\site-uptime-monitor
+"C:\Program Files\nodejs\node.exe" bin\monitor.js --config sites.json --quiet >> monitor.log 2>&1
+```
+
+Then register it to run every minute. In an elevated Command Prompt:
+
+```bat
+schtasks /Create /TN "Site uptime monitor" /SC MINUTE /MO 1 /TR "C:\monitor\run-monitor.cmd" /RU SYSTEM
+```
+
+Add a second task with `/SC DAILY /ST 09:00` that runs the wrapper with
+`--summary --notify` for the daily report. Keep the `.cmd` file somewhere only
+administrators can read, because it contains your token.
+
+### pm2 (long-running process)
+
+```bash
+# Check every 60 seconds in a single long-lived process
+pm2 start bin/monitor.js --name uptime -- --config sites.json --watch 60 --quiet
+
+# Daily summary at 09:00 (pm2 starts it on schedule, then it exits)
+pm2 start bin/monitor.js --name uptime-summary --cron-restart "0 9 * * *" --no-autorestart -- --config sites.json --summary --notify
+
+pm2 save
+```
+
+pm2 passes your shell environment to the process when you run `pm2 start`,
+so export the secrets first, or put them in an ecosystem file.
+
+**Don't run cron and `--watch` with the same state file at the same time.**
+Pick one. If they do overlap, the lock file makes one of them skip its run
+(exit code 2), so nothing gets corrupted.
+
+## Files it writes
+
+| File | Contents | Size |
+| ---- | -------- | ---- |
+| `.uptime-state.json` | Current status, failure streak and last result for each site. | About 400 bytes per site. |
+| `.uptime-history.json` | Hourly buckets `[checks, up, totalMs, timedChecks]` plus the last 100 incidents per site. | Bounded: at most `24 x historyDays` buckets per site (about 25 KB per site for 30 days). |
+| `.uptime-state.json.lock` | Exists only while a run is in progress. Locks older than 10 minutes are treated as stale. | Tiny. |
+
+The files are written atomically (temp file plus rename). A corrupt state or
+history file is reported as a warning and started fresh, so monitoring keeps
+running. Sites removed from the config are also removed from both files.
+
+## Using it as a library
+
+```js
+import { validateConfig, runChecks, createNotifier } from 'site-uptime-monitor';
+
+const config = validateConfig({ sites: ['https://example.com'], notifiers: [] });
+const result = await runChecks(config, {
+  notifiers: [{ name: 'mine', send: async (msg) => console.log(msg.title) }],
+});
+console.log(result.totals);
+```
+
+## Troubleshooting
+
+**"another run is still in progress"**: the previous run is still going. This
+is likely when many sites time out with retries, since one run can then take
+longer than a minute. Raise `concurrency`, lower `timeoutMs` or `retries`, or
+schedule less often. A lock left behind by a crashed run is taken over
+automatically after 10 minutes.
+
+**`fetch failed: bad port`**: Node's `fetch` refuses some ports that browsers
+also block, such as 25 and 6000. Check the service on a web port instead.
+
+**`TLS certificate is self-signed` / `missing intermediate certificate`**:
+the site's certificate chain is broken, and browsers will complain too. Fix
+the certificate (AutoSSL / Let's Encrypt) rather than the monitor.
+[ssl-expiry-checker](https://github.com/asimcreative/ssl-expiry-checker)
+warns you before certificates expire.
+
+**`Timed out after 10000 ms` but the site loads fine in the browser**: some
+firewalls (Cloudflare bot fight mode, Wordfence, Imunify360) slow down or
+block unknown clients. Allow-list the monitor's IP, or set a custom
+`userAgent`.
+
+**Keyword not found, but the text is on the page**: `contains` is
+case-sensitive and matches the raw HTML, so `&amp;` and markup between words
+count. Content added later by JavaScript is not in the HTML that was
+fetched.
+
+**No Telegram messages**: run `--test-notify`. `HTTP 401: Unauthorized` means
+the token is wrong. `HTTP 400: Bad Request: chat not found` means the bot has
+not been added to that chat, or the chat ID is missing the `-100` prefix. Make
+sure the environment variables are set in the environment cron or Task
+Scheduler runs with, not only in your shell.
+
+**I changed a site's name**: the name is the key in the state file, so the
+renamed site starts fresh as `UNKNOWN`.
+
+**Starting over**: delete `.uptime-state.json` and `.uptime-history.json`.
+
+## Development
+
+```bash
+npm test          # node --test, no install step needed
+```
+
+The tests run against local HTTP servers started on random ports. They never
+touch the internet.
+
+## License
+
+[MIT](LICENSE) © 2026 Muhammad Asim Saleem. Built in Karachi by
+[Muhammad Asim Saleem](https://www.asimsaleem.dev).
