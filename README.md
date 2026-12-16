@@ -414,7 +414,7 @@ Old domain redirect        UP      100%    100%    100%    97 ms              0
 Overall 24h uptime: 99.30%
 Currently DOWN: Client API health (HTTP 503 (expected 200))
 Downtime in last 24h: Client shop (WooCommerce) 10m, Client API health 30m
-Generated 2026-12-16 09:00:00 GMT+5
+Report time: 2026-12-16 09:00:00 GMT+5
 ```
 
 Uptime is the share of successful runs. It is calculated from whole hourly

@@ -132,7 +132,7 @@ export function summaryWindows(historyDays) {
 export function buildSummary(history, stateDoc, sites, now, { historyDays }) {
   const windows = summaryWindows(historyDays);
   return {
-    generatedAt: new Date(now).toISOString(),
+    createdAt: new Date(now).toISOString(),
     windows: windows.map((w) => w.label),
     sites: sites.map((site) => {
       const entry = history.sites?.[site.name];
@@ -188,7 +188,7 @@ export function formatSummary(summary, { timeZone = 'UTC' } = {}) {
     .filter((s) => s.stats['24h'].downtimeMs > 0)
     .map((s) => `${s.name} ${formatDuration(s.stats['24h'].downtimeMs)}`);
   if (downtime24.length) lines.push(`Downtime in last 24h: ${downtime24.join(', ')}`);
-  lines.push(`Generated ${formatTime(summary.generatedAt, timeZone)}`);
+  lines.push(`Report time: ${formatTime(summary.createdAt, timeZone)}`);
 
   return {
     kind: 'summary',
