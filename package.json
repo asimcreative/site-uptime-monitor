@@ -1,6 +1,6 @@
 {
   "name": "site-uptime-monitor",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Zero-dependency website uptime monitor for cron: checks many sites, alerts only on state changes (DOWN / RECOVERED) via Telegram, Slack, Discord or webhooks.",
   "type": "module",
   "bin": {

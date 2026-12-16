@@ -7,7 +7,6 @@ downtime. Nothing in between, so the alerts stay worth reading.**
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 ![Node.js 20+](https://img.shields.io/badge/node-%3E%3D20-339933?logo=node.js&logoColor=white)
 ![Dependencies: 0](https://img.shields.io/badge/dependencies-0-brightgreen)
-![Tests: node:test](https://img.shields.io/badge/tests-node%3Atest-brightgreen)
 
 ```text
 [DOWN: Client shop (WooCommerce)]
@@ -74,7 +73,7 @@ Now: HTTP 200 in 231 ms
 Requires **Node.js 20 or newer**.
 
 ```bash
-# 1. Get the code (or: npm install -g site-uptime-monitor)
+# 1. Get the code (or install the command, see below)
 git clone https://github.com/asimcreative/site-uptime-monitor.git
 cd site-uptime-monitor
 
@@ -103,13 +102,19 @@ UP        301    95 ms  Old domain redirect        http://example.org/
 `FAIL 1/2` means the check failed once. The site is reported `DOWN` only if
 the next run fails too, because the default `failureThreshold` is 2.
 
-Once installed as a package, the command is `site-uptime-monitor`:
+To get a `site-uptime-monitor` command instead of `node bin/monitor.js`,
+install it from GitHub:
 
 ```bash
-npx site-uptime-monitor --config sites.json
-# or straight from GitHub
+npm install -g github:asimcreative/site-uptime-monitor
+site-uptime-monitor --config sites.json
+# or run it once without installing
 npx github:asimcreative/site-uptime-monitor --config sites.json
 ```
+
+It is not on the npm registry yet, so npm installs it straight from GitHub.
+Do not run `npm install -g site-uptime-monitor`: this project does not own
+that name on the registry, so it could install someone else's package.
 
 ## How it works
 
