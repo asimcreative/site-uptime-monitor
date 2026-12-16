@@ -1,0 +1,18 @@
+# Real configuration holds bot tokens and webhook URLs: only the example is committed
+sites.json
+*.local.json
+
+# Runtime files written by the monitor
+.uptime-state.json
+.uptime-history.json
+*.lock
+*.tmp
+*.log
+
+# Tooling
+node_modules/
+coverage/
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
