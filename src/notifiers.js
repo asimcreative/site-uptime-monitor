@@ -113,7 +113,7 @@ export function createNotifier(cfg, { fetchImpl = fetch, stream = process.stdout
       return {
         name: 'console',
         async send(message) {
-          stream.write(`[${message.title}]\n${message.text}\n`);
+          stream.write(`[${message.title}]\n${message.text}\n\n`);
         },
       };
     case 'telegram':
