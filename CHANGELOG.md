@@ -4,6 +4,22 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## 1.0.1 - 2026-12-16
+
+### Security
+
+- README: the install instructions pointed at `npm install -g
+  site-uptime-monitor` and `npx site-uptime-monitor`, a name this project
+  does not own on the npm registry. Anyone could publish a package under it.
+  The README now installs from GitHub
+  (`npm install -g github:asimcreative/site-uptime-monitor`) and warns
+  against the bare name.
+
+### Changed
+
+- README: the static "tests" badge is removed; `npm test` is documented
+  under Development.
+
 ## 1.0.0 - 2026-12-16
 
 First public release.
