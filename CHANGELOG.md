@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## 1.0.3 - 2026-12-17
+
+### Fixed
+
+- A notifier field set from a missing `${VAR}` was reported twice: once as "environment variable … is not set" and again as "is required". It is now reported once, as the missing variable. The README's validation example is the output of a new run.
+
 ## 1.0.2 - 2026-12-17
 
 ### Changed

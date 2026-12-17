@@ -292,8 +292,6 @@ error: Invalid configuration in C:\monitor\sites.json:
   - config.notifiers[1].botToken: environment variable TELEGRAM_BOT_TOKEN is not set
   - config.notifiers[1].chatId: environment variable TELEGRAM_CHAT_ID is not set
   - sites[2] (Broken API).expectedStatus: invalid status spec "ok" (use 200, "200-399" or "2xx")
-  - notifiers[1] (telegram).botToken: is required
-  - notifiers[1] (telegram).chatId: is required
 ```
 
 ### Top level
