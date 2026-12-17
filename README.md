@@ -1,11 +1,14 @@
-# site-uptime-monitor
+# Site Uptime Monitor: self-hosted website uptime monitoring with Telegram, Slack and Discord alerts
+
+Site Uptime Monitor is a free, open-source Node.js command-line tool for freelancers, agencies and developers that checks a list of websites from cron, alerts you on Telegram, Slack, Discord or a webhook when a site goes down, and tells you the downtime when it comes back. Built by [Muhammad Asim Saleem](https://www.asimsaleem.dev).
+
+```bash
+npm install -g github:asimcreative/site-uptime-monitor
+```
+
+[![CI](https://github.com/asimcreative/site-uptime-monitor/actions/workflows/ci.yml/badge.svg)](https://github.com/asimcreative/site-uptime-monitor/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE) ![Node.js 20+](https://img.shields.io/badge/node-%3E%3D20-339933?logo=node.js&logoColor=white) ![Dependencies: 0](https://img.shields.io/badge/dependencies-0-brightgreen)
 
 **Keep an eye on dozens of client websites from one small config file. Get a message when a site goes down and another when it comes back, with the downtime. Nothing in between, so the alerts stay worth reading.**
-
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-![Node.js 20+](https://img.shields.io/badge/node-%3E%3D20-339933?logo=node.js&logoColor=white)
-![Dependencies: 0](https://img.shields.io/badge/dependencies-0-brightgreen)
-[![CI](https://github.com/asimcreative/site-uptime-monitor/actions/workflows/ci.yml/badge.svg)](https://github.com/asimcreative/site-uptime-monitor/actions/workflows/ci.yml)
 
 ```text
 [DOWN: Client shop (WooCommerce)]
@@ -37,7 +40,9 @@ Now: HTTP 200 in 231 ms
 
 ## Contents
 
+- [Features](#features)
 - [Quick start](#quick-start)
+- [Sample output](#sample-output)
 - [How it works](#how-it-works)
 - [Command line](#command-line)
 - [Configuration reference](#configuration-reference)
@@ -47,6 +52,7 @@ Now: HTTP 200 in 231 ms
 - [Files it writes](#files-it-writes)
 - [Using it as a library](#using-it-as-a-library)
 - [Troubleshooting](#troubleshooting)
+- [FAQ](#faq)
 - [Development](#development)
 - [License](#license)
 
@@ -95,6 +101,83 @@ npx github:asimcreative/site-uptime-monitor --config sites.json
 ```
 
 It is not on the npm registry yet, so npm installs it straight from GitHub. Do not run `npm install -g site-uptime-monitor`: this project does not own that name on the registry, so it could install someone else's package.
+
+## Sample output
+
+Real output from three runs one after another on a Windows machine, against a local static server on port 8970 and a port with nothing listening (8971), using the console notifier and the default `failureThreshold` of 2. Between run 2 and run 3 a server was started on port 8971. The sites in the config were:
+
+```json
+"sites": [
+  { "name": "Local shop", "url": "http://127.0.0.1:8970/", "contains": "Add to cart", "notContains": "Error establishing a database connection" },
+  { "name": "Local API health", "url": "http://127.0.0.1:8970/health.json", "expectedStatus": 200, "contains": "\"status\":\"ok\"" },
+  { "name": "Missing page", "url": "http://127.0.0.1:8970/old-page", "expectedStatus": 200 },
+  { "name": "Stopped service", "url": "http://127.0.0.1:8971/" }
+]
+```
+
+Run 1 (exit code `0`, both failures are below the threshold):
+
+```text
+UP        200  89 ms  Local shop        http://127.0.0.1:8970/
+UP        200  41 ms  Local API health  http://127.0.0.1:8970/health.json
+FAIL 1/2  404   4 ms  Missing page      http://127.0.0.1:8970/old-page     HTTP 404 (expected 200)
+FAIL 1/2    -   2 ms  Stopped service   http://127.0.0.1:8971/             Connection refused (ECONNREFUSED)
+4 sites: 2 up, 2 failing (checked in 0.6s)
+```
+
+Run 2 (exit code `1`, one digest alert for both sites):
+
+```text
+[2 site status changes: 2 down]
+DOWN  Missing page
+URL: http://127.0.0.1:8970/old-page
+Reason: HTTP 404 (expected 200)
+Failing since: 2026-12-17 12:05:57 GMT+5 (2 failed checks)
+
+DOWN  Stopped service
+URL: http://127.0.0.1:8971/
+Reason: Connection refused (ECONNREFUSED)
+Failing since: 2026-12-17 12:05:57 GMT+5 (2 failed checks)
+
+UP    200  92 ms  Local shop        http://127.0.0.1:8970/
+UP    200  51 ms  Local API health  http://127.0.0.1:8970/health.json
+DOWN  404   7 ms  Missing page      http://127.0.0.1:8970/old-page     HTTP 404 (expected 200)
+DOWN    -   3 ms  Stopped service   http://127.0.0.1:8971/             Connection refused (ECONNREFUSED)
+4 sites: 2 up, 2 down (checked in 0.6s)
+```
+
+Run 3, after the service on port 8971 was started (exit code `1`, one site is still down):
+
+```text
+[RECOVERED: Stopped service]
+RECOVERED  Stopped service
+URL: http://127.0.0.1:8971/
+Downtime: 6s (down since 2026-12-17 12:05:57 GMT+5)
+Now: HTTP 200 in 32 ms
+
+UP    200  75 ms  Local shop        http://127.0.0.1:8970/
+UP    200  32 ms  Local API health  http://127.0.0.1:8970/health.json
+DOWN  404   5 ms  Missing page      http://127.0.0.1:8970/old-page     HTTP 404 (expected 200)
+UP    200  32 ms  Stopped service   http://127.0.0.1:8971/
+4 sites: 3 up, 1 down (checked in 0.6s)
+```
+
+Then `--summary` on the history of those three runs:
+
+```text
+Uptime summary: 3/4 sites up
+
+Site              Now      24h      7d     30d  Avg 24h  Incidents 24h
+Local shop        UP      100%    100%    100%    85 ms              0
+Local API health  UP      100%    100%    100%    41 ms              0
+Missing page      DOWN   0.00%   0.00%   0.00%        -              1
+Stopped service   UP    33.33%  33.33%  33.33%    32 ms              1
+
+Overall 24h uptime: 58.33%
+Currently DOWN: Missing page (HTTP 404 (expected 200))
+Downtime in last 24h: Missing page 6s, Stopped service 6s
+Report time: 2026-12-17 12:06:03 GMT+5
+```
 
 ## How it works
 
@@ -470,6 +553,32 @@ console.log(result.totals);
 **I changed a site's name**: the name is the key in the state file, so the renamed site starts fresh as `UNKNOWN`.
 
 **Starting over**: delete `.uptime-state.json` and `.uptime-history.json`.
+
+## FAQ
+
+### Is Site Uptime Monitor free?
+
+Yes. It is open source under the MIT licence, has zero npm dependencies and only needs Node.js 20 or newer. You host it yourself, so there are no per-site limits or subscriptions.
+
+### Which alert channels does it support?
+
+Console, Telegram, Slack, Discord and any JSON webhook, several at once. When several sites change state in the same run you get one digest message.
+
+### How does it avoid false alarms?
+
+A failed check is retried within the run, and a site is only marked `DOWN` after `failureThreshold` failed runs in a row (2 by default). You then get one `DOWN` alert and one `RECOVERED` alert with the downtime, not a message every minute.
+
+### Can it detect a WordPress database error page that returns HTTP 200?
+
+Yes. Use `contains` for text that must be on the page (for example "Add to cart") and `notContains` for text that must not be there (for example "Error establishing a database connection").
+
+### How do I run it every minute?
+
+Add a cron job that runs it once per minute, which works on most VPS and cPanel servers, use Windows Task Scheduler, or keep one process running with `--watch` (for example under pm2). A lock file stops overlapping runs. See [Running it on a schedule](#running-it-on-a-schedule).
+
+### Can it report uptime percentages?
+
+Yes. `--summary` prints uptime for 24 hours, 7 days and 30 days, average response time and incidents per site from the history file, and `--summary --notify` sends that report to your notifiers.
 
 ## Development
 
