@@ -70,7 +70,7 @@ test('--help and --version', async () => {
   assert.equal(help.code, 0);
   assert.match(help.stdout, /Exit codes:/);
   const v = await cli(['--version']);
-  assert.equal(v.stdout.trim(), '1.0.2');
+  assert.equal(v.stdout.trim(), '1.0.3');
 });
 
 test('bad usage and invalid config exit with 2', async () => {

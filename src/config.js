@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { parseExpectedStatus } from './status-range.js';
 
-export const VERSION = '1.0.2';
+export const VERSION = '1.0.3';
 export const DEFAULT_USER_AGENT = `site-uptime-monitor/${VERSION} (+https://github.com/asimcreative/site-uptime-monitor)`;
 
 export const SITE_DEFAULTS = Object.freeze({
@@ -35,20 +35,21 @@ const isPlainObject = (v) => v !== null && typeof v === 'object' && !Array.isArr
  * Replaces ${VAR} references in every string of the config with values from
  * the environment, so tokens can live outside the JSON file.
  */
-export function expandEnv(value, env, errors, where = 'config') {
+export function expandEnv(value, env, errors, where = 'config', missing = new Set()) {
   if (typeof value === 'string') {
     return value.replace(/\$\{([A-Za-z_][A-Za-z0-9_]*)\}/g, (match, name) => {
       if (env[name] === undefined || env[name] === '') {
         errors.push(`${where}: environment variable ${name} is not set`);
+        missing.add(where);
         return '';
       }
       return env[name];
     });
   }
-  if (Array.isArray(value)) return value.map((v, i) => expandEnv(v, env, errors, `${where}[${i}]`));
+  if (Array.isArray(value)) return value.map((v, i) => expandEnv(v, env, errors, `${where}[${i}]`, missing));
   if (isPlainObject(value)) {
     const out = {};
-    for (const [k, v] of Object.entries(value)) out[k] = expandEnv(v, env, errors, `${where}.${k}`);
+    for (const [k, v] of Object.entries(value)) out[k] = expandEnv(v, env, errors, `${where}.${k}`, missing);
     return out;
   }
   return value;
@@ -164,7 +165,7 @@ function normalizeSite(raw, index, defaults, errors) {
   return site;
 }
 
-function normalizeNotifier(raw, index, errors) {
+function normalizeNotifier(raw, index, errors, missing = new Set()) {
   const where = `notifiers[${index}]`;
   if (!isPlainObject(raw)) {
     errors.push(`${where}: must be an object with a "type"`);
@@ -178,7 +179,8 @@ function normalizeNotifier(raw, index, errors) {
   const n = { ...raw };
   const requireString = (key) => {
     if (typeof n[key] !== 'string' || n[key].trim() === '') {
-      errors.push(`${where} (${n.type}).${key}: is required`);
+      // A missing ${VAR} is already reported; don't report the same field twice.
+      if (!missing.has(`config.${where}.${key}`)) errors.push(`${where} (${n.type}).${key}: is required`);
       return false;
     }
     return true;
@@ -228,7 +230,8 @@ export function validateConfig(raw, { baseDir = process.cwd(), env = process.env
 
   if (!isPlainObject(raw)) throw new ConfigError(['top level must be a JSON object'], file);
 
-  const input = expandEnv(raw, env, errors);
+  const missing = new Set();
+  const input = expandEnv(raw, env, errors, 'config', missing);
   const defaults = input.defaults === undefined ? {} : input.defaults;
   if (!isPlainObject(defaults)) errors.push('defaults: must be an object');
 
@@ -271,7 +274,7 @@ export function validateConfig(raw, { baseDir = process.cwd(), env = process.env
     errors.push('notifiers: must be an array');
   } else {
     input.notifiers.forEach((n, i) => {
-      const notifier = normalizeNotifier(n, i, errors);
+      const notifier = normalizeNotifier(n, i, errors, missing);
       if (notifier) config.notifiers.push(notifier);
     });
   }

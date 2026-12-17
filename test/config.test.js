@@ -79,6 +79,22 @@ test('collects every problem instead of stopping at the first', () => {
   assert.ok(errors.length >= 10);
 });
 
+test('reports a missing environment variable once, not also as a required field', () => {
+  const errors = errorsOf(() =>
+    validateConfig(
+      {
+        sites: ['https://a.example'],
+        notifiers: [{ type: 'telegram', botToken: '${TG_TOKEN}', chatId: '${TG_CHAT}' }],
+      },
+      { env: {} },
+    ),
+  );
+  assert.deepEqual(errors, [
+    'config.notifiers[0].botToken: environment variable TG_TOKEN is not set',
+    'config.notifiers[0].chatId: environment variable TG_CHAT is not set',
+  ]);
+});
+
 test('rejects an empty or missing site list', () => {
   assert.match(errorsOf(() => validateConfig({}))[0], /sites: must be a non-empty array/);
   assert.match(errorsOf(() => validateConfig({ sites: [] }))[0], /non-empty array/);
