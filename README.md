@@ -7,6 +7,7 @@ downtime. Nothing in between, so the alerts stay worth reading.**
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 ![Node.js 20+](https://img.shields.io/badge/node-%3E%3D20-339933?logo=node.js&logoColor=white)
 ![Dependencies: 0](https://img.shields.io/badge/dependencies-0-brightgreen)
+[![CI](https://github.com/asimcreative/site-uptime-monitor/actions/workflows/ci.yml/badge.svg)](https://github.com/asimcreative/site-uptime-monitor/actions/workflows/ci.yml)
 
 ```text
 [DOWN: Client shop (WooCommerce)]
