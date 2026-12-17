@@ -11,18 +11,25 @@ npm install -g github:asimcreative/site-uptime-monitor
 **Keep an eye on dozens of client websites from one small config file. Get a message when a site goes down and another when it comes back, with the downtime. Nothing in between, so the alerts stay worth reading.**
 
 ```text
-[DOWN: Client shop (WooCommerce)]
-DOWN  Client shop (WooCommerce)
-URL: https://shop.example.com/
-Reason: Keyword "Add to cart" not found in response
-Failing since: 2026-12-16 14:02:00 GMT+5 (2 failed checks)
+[2 site status changes: 2 down]
+DOWN  Slow API
+URL: https://httpbin.org/delay/1
+Reason: Timed out after 500 ms
+Failing since: 2026-12-17 14:45:52 GMT+5 (2 failed checks)
 
-[RECOVERED: Client shop (WooCommerce)]
-RECOVERED  Client shop (WooCommerce)
-URL: https://shop.example.com/
-Downtime: 12m 30s (down since 2026-12-16 14:02:00 GMT+5)
-Now: HTTP 200 in 231 ms
+DOWN  Broken API
+URL: https://httpbin.org/status/500
+Reason: HTTP 500 (expected 200)
+Failing since: 2026-12-17 14:45:52 GMT+5 (2 failed checks)
+
+[RECOVERED: Slow API]
+RECOVERED  Slow API
+URL: https://httpbin.org/delay/1
+Downtime: 36s (down since 2026-12-17 14:45:52 GMT+5)
+Now: HTTP 200 in 1727 ms
 ```
+
+Real alerts from the [public sample run](#public-sites): two sites go down, then one comes back.
 
 ## Features
 
@@ -79,14 +86,16 @@ node bin/monitor.js --config sites.json --test-notify
 node bin/monitor.js --config sites.json
 ```
 
-Output of a check pass:
+Output of a check pass (run 1 of the [public sample run](#public-sites)):
 
 ```text
-UP        200   231 ms  Company website            https://www.example.com/
-UP        200   412 ms  Client shop (WooCommerce)  https://shop.example.com/
-FAIL 1/2  503    88 ms  Client API health          https://api.example.com/health  HTTP 503 (expected 200)
-UP        301    95 ms  Old domain redirect        http://example.org/
-4 sites: 3 up, 1 failing (checked in 0.4s)
+UP        200  2407 ms  Example Domain        https://example.com/
+UP        200  1020 ms  IANA                  https://www.iana.org/
+UP        301  1082 ms  Bare domain redirect  https://iana.org/
+UP        200  2385 ms  Portfolio             https://asimcreative.github.io/
+FAIL 1/2    -   503 ms  Slow API              https://httpbin.org/delay/1      Timed out after 500 ms
+FAIL 1/2  500   196 ms  Broken API            https://httpbin.org/status/500   HTTP 500 (expected 200)
+6 sites: 4 up, 2 failing (checked in 5.4s)
 ```
 
 `FAIL 1/2` means the check failed once. The site is reported `DOWN` only if the next run fails too, because the default `failureThreshold` is 2.
@@ -103,6 +112,48 @@ npx github:asimcreative/site-uptime-monitor --config sites.json
 It is not on the npm registry yet, so npm installs it straight from GitHub. Do not run `npm install -g site-uptime-monitor`: this project does not own that name on the registry, so it could install someone else's package.
 
 ## Sample output
+
+### Public sites
+
+The alerts at the top of this README, the check pass in [Quick start](#quick-start), and the JSON output, webhook payload and summary under [Examples](#examples) come from three runs one after another on a Windows machine on 2026-12-17, against public sites, with the console notifier and a generic webhook pointed at a local receiver. The defaults were used otherwise (`retries` 1, `failureThreshold` 2). Run 1 printed the table, run 2 used `--json`, and before run 3 the `timeoutMs` of "Slow API" was raised from 500 to 5000, standing in for a fix. The config:
+
+```json
+{
+  "timezone": "Asia/Karachi",
+  "sites": [
+    { "name": "Example Domain", "url": "https://example.com/", "contains": "Example Domain" },
+    { "name": "IANA", "url": "https://www.iana.org/" },
+    { "name": "Bare domain redirect", "url": "https://iana.org/", "method": "HEAD", "followRedirects": false, "expectedStatus": 301 },
+    { "name": "Portfolio", "url": "https://asimcreative.github.io/" },
+    { "name": "Slow API", "url": "https://httpbin.org/delay/1", "timeoutMs": 500 },
+    { "name": "Broken API", "url": "https://httpbin.org/status/500", "expectedStatus": 200 }
+  ],
+  "notifiers": [
+    { "type": "console" },
+    { "type": "webhook", "url": "http://127.0.0.1:8751/uptime" }
+  ]
+}
+```
+
+Run 3 (exit code `1`, Broken API is still down):
+
+```text
+[RECOVERED: Slow API]
+RECOVERED  Slow API
+URL: https://httpbin.org/delay/1
+Downtime: 36s (down since 2026-12-17 14:45:52 GMT+5)
+Now: HTTP 200 in 1727 ms
+
+UP    200   840 ms  Example Domain        https://example.com/
+UP    200   265 ms  IANA                  https://www.iana.org/
+UP    301   655 ms  Bare domain redirect  https://iana.org/
+UP    200   252 ms  Portfolio             https://asimcreative.github.io/
+UP    200  1727 ms  Slow API              https://httpbin.org/delay/1
+DOWN  500   207 ms  Broken API            https://httpbin.org/status/500   HTTP 500 (expected 200)
+6 sites: 5 up, 1 down (checked in 3.8s)
+```
+
+### Local servers
 
 Real output from three runs one after another on a Windows machine, against a local static server on port 8970 and a port with nothing listening (8971), using the console notifier and the default `failureThreshold` of 2. Between run 2 and run 3 a server was started on port 8971. The sites in the config were:
 
@@ -234,12 +285,15 @@ site-uptime-monitor --config sites.json --quiet || echo "something is down"
 
 The config is a JSON file. Relative paths in it are resolved against the directory of the config file, not the current directory. Any string can contain `${VAR}` placeholders, which are filled in from the environment. If a referenced variable is missing, that is a config error.
 
-All validation problems are reported together, with their location:
+All validation problems are reported together, with their location. For example, a config whose third site has `"expectedStatus": "ok"` and whose Telegram notifier uses `${TELEGRAM_BOT_TOKEN}` and `${TELEGRAM_CHAT_ID}` while neither variable is set (exit code `2`):
 
 ```text
-error: Invalid configuration in /srv/monitor/sites.json:
-  - sites[2] (Client API health).expectedStatus: invalid status spec "ok" (use 200, "200-399" or "2xx")
-  - notifiers[1] (telegram).botToken: environment variable TELEGRAM_BOT_TOKEN is not set
+error: Invalid configuration in C:\monitor\sites.json:
+  - config.notifiers[1].botToken: environment variable TELEGRAM_BOT_TOKEN is not set
+  - config.notifiers[1].chatId: environment variable TELEGRAM_CHAT_ID is not set
+  - sites[2] (Broken API).expectedStatus: invalid status spec "ok" (use 200, "200-399" or "2xx")
+  - notifiers[1] (telegram).botToken: is required
+  - notifiers[1] (telegram).chatId: is required
 ```
 
 ### Top level
@@ -254,7 +308,7 @@ error: Invalid configuration in /srv/monitor/sites.json:
 | `stateFile` | string | `.uptime-state.json` | Current state per site. |
 | `historyFile` | string | `.uptime-history.json` | Rolling history used by `--summary`. |
 | `historyDays` | integer | `30` | How many days of history to keep (1-366). |
-| `userAgent` | string | `site-uptime-monitor/1.0.0 (+repo URL)` | User-Agent header sent with checks. |
+| `userAgent` | string | `site-uptime-monitor/<version> (+repo URL)` | User-Agent header sent with checks. |
 
 ### Site options
 
@@ -330,32 +384,47 @@ In the channel settings, open **Integrations > Webhooks > New Webhook** and copy
 { "type": "webhook", "url": "https://hooks.example.com/uptime", "headers": { "X-Api-Key": "${HOOK_API_KEY}" } }
 ```
 
-Every message is a `POST` with `Content-Type: application/json`:
+Every message is a `POST` with `Content-Type: application/json`. This is the alert from run 2 of the [public sample run](#public-sites), pretty-printed:
 
 ```json
 {
   "source": "site-uptime-monitor",
   "kind": "alert",
-  "title": "DOWN: Client shop (WooCommerce)",
-  "text": "DOWN  Client shop (WooCommerce)\nURL: https://shop.example.com/\nReason: ...",
+  "title": "2 site status changes: 2 down",
+  "text": "DOWN  Slow API\nURL: https://httpbin.org/delay/1\nReason: Timed out after 500 ms\nFailing since: 2026-12-17 14:45:52 GMT+5 (2 failed checks)\n\nDOWN  Broken API\nURL: https://httpbin.org/status/500\nReason: HTTP 500 (expected 200)\nFailing since: 2026-12-17 14:45:52 GMT+5 (2 failed checks)",
   "data": {
     "events": [
       {
+        "site": {
+          "name": "Slow API",
+          "url": "https://httpbin.org/delay/1"
+        },
+        "at": "2026-12-17T09:46:08.546Z",
         "type": "down",
-        "site": { "name": "Client shop (WooCommerce)", "url": "https://shop.example.com/" },
-        "at": "2026-12-16T09:03:00.000Z",
-        "downSince": "2026-12-16T09:02:00.000Z",
-        "error": "Keyword \"Add to cart\" not found in response",
-        "statusCode": 200,
+        "downSince": "2026-12-17T09:45:52.007Z",
+        "error": "Timed out after 500 ms",
+        "statusCode": null,
+        "consecutiveFailures": 2
+      },
+      {
+        "site": {
+          "name": "Broken API",
+          "url": "https://httpbin.org/status/500"
+        },
+        "at": "2026-12-17T09:46:08.546Z",
+        "type": "down",
+        "downSince": "2026-12-17T09:45:52.007Z",
+        "error": "HTTP 500 (expected 200)",
+        "statusCode": 500,
         "consecutiveFailures": 2
       }
     ]
   },
-  "sentAt": "2026-12-16T09:03:01.112Z"
+  "sentAt": "2026-12-17T09:46:08.969Z"
 }
 ```
 
-`kind` is `alert`, `summary` (in that case `data` is the summary object from `--summary --json`) or `test`. Event `type` is `down`, `recovered` (with `downtimeMs`, `statusCode`, `responseTime`) or `reminder`. Any response other than 2xx counts as a failed delivery.
+`kind` is `alert`, `summary` (in that case `data` is the summary object from `--summary --json`) or `test`. Event `type` is `down`, `recovered` (with `downtimeMs`, `statusCode`, `responseTime` and `previousError`) or `reminder`. Any response other than 2xx counts as a failed delivery.
 
 ## Examples
 
@@ -406,32 +475,85 @@ A homepage can return 200 and still be broken. Checking for content catches that
 ### JSON output for scripts
 
 ```bash
-node bin/monitor.js --config sites.json --json | jq '.sites[] | select(.ok | not) | .name'
+node bin/monitor.js --config sites.json --json
+node bin/monitor.js --config sites.json --json | jq '.sites[] | select(.ok | not) | .name'   # names of failing sites
 ```
+
+Output of run 2 of the [public sample run](#public-sites). The four sites that were up are left out of `sites` here; everything else is as printed:
 
 ```json
 {
-  "timestamp": "2026-12-16T09:03:00.000Z",
-  "durationMs": 412,
-  "totals": { "sites": 4, "up": 3, "failing": 0, "down": 1 },
+  "timestamp": "2026-12-17T09:46:08.546Z",
+  "durationMs": 5513,
+  "totals": {
+    "sites": 6,
+    "up": 4,
+    "failing": 0,
+    "down": 2
+  },
   "sites": [
     {
-      "name": "Client API health",
-      "url": "https://api.example.com/health",
+      "name": "Slow API",
+      "url": "https://httpbin.org/delay/1",
       "ok": false,
       "status": "DOWN",
       "label": "DOWN",
-      "statusCode": 503,
-      "responseTime": 88,
-      "error": "HTTP 503 (expected 200)",
+      "statusCode": null,
+      "responseTime": 655,
+      "error": "Timed out after 500 ms",
       "attempts": 2,
       "consecutiveFailures": 2,
-      "downSince": "2026-12-16T09:02:00.000Z",
+      "downSince": "2026-12-17T09:45:52.007Z",
+      "event": "down"
+    },
+    {
+      "name": "Broken API",
+      "url": "https://httpbin.org/status/500",
+      "ok": false,
+      "status": "DOWN",
+      "label": "DOWN",
+      "statusCode": 500,
+      "responseTime": 341,
+      "error": "HTTP 500 (expected 200)",
+      "attempts": 2,
+      "consecutiveFailures": 2,
+      "downSince": "2026-12-17T09:45:52.007Z",
       "event": "down"
     }
   ],
-  "events": [ { "type": "down", "...": "..." } ],
-  "notifications": { "sent": ["console", "telegram"], "failed": [] }
+  "events": [
+    {
+      "site": {
+        "name": "Slow API",
+        "url": "https://httpbin.org/delay/1"
+      },
+      "at": "2026-12-17T09:46:08.546Z",
+      "type": "down",
+      "downSince": "2026-12-17T09:45:52.007Z",
+      "error": "Timed out after 500 ms",
+      "statusCode": null,
+      "consecutiveFailures": 2
+    },
+    {
+      "site": {
+        "name": "Broken API",
+        "url": "https://httpbin.org/status/500"
+      },
+      "at": "2026-12-17T09:46:08.546Z",
+      "type": "down",
+      "downSince": "2026-12-17T09:45:52.007Z",
+      "error": "HTTP 500 (expected 200)",
+      "statusCode": 500,
+      "consecutiveFailures": 2
+    }
+  ],
+  "notifications": {
+    "sent": [
+      "console",
+      "webhook"
+    ],
+    "failed": []
+  }
 }
 ```
 
@@ -443,19 +565,23 @@ node bin/monitor.js --config sites.json --summary --notify   # and send it
 node bin/monitor.js --config sites.json --summary --json     # raw numbers
 ```
 
+Output after the three runs of the [public sample run](#public-sites). The history only covers a few minutes, so 24h, 7d and 30d show the same numbers:
+
 ```text
-Uptime summary: 3/4 sites up
+Uptime summary: 5/6 sites up
 
-Site                       Now      24h      7d     30d  Avg 24h  Incidents 24h
-Company website            UP      100%  99.98%  99.99%   228 ms              0
-Client shop (WooCommerce)  UP    99.30%  99.85%  99.95%   405 ms              1
-Client API health          DOWN  97.91%  99.70%  99.90%    91 ms              1
-Old domain redirect        UP      100%    100%    100%    97 ms              0
+Site                  Now      24h      7d     30d  Avg 24h  Incidents 24h
+Example Domain        UP      100%    100%    100%  1865 ms              0
+IANA                  UP      100%    100%    100%   771 ms              0
+Bare domain redirect  UP      100%    100%    100%  1022 ms              0
+Portfolio             UP      100%    100%    100%  1116 ms              0
+Slow API              UP    33.33%  33.33%  33.33%  1727 ms              1
+Broken API            DOWN   0.00%   0.00%   0.00%        -              1
 
-Overall 24h uptime: 99.30%
-Currently DOWN: Client API health (HTTP 503 (expected 200))
-Downtime in last 24h: Client shop (WooCommerce) 10m, Client API health 30m
-Report time: 2026-12-16 09:00:00 GMT+5
+Overall 24h uptime: 72.22%
+Currently DOWN: Broken API (HTTP 500 (expected 200))
+Downtime in last 24h: Slow API 36s, Broken API 50s
+Report time: 2026-12-17 14:46:42 GMT+5
 ```
 
 Uptime is the share of successful runs. It is calculated from whole hourly buckets, so "24h" means the current hour plus the previous 23. Percentages are rounded down, so a site that missed checks never shows `100%`.
