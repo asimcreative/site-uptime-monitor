@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## 1.0.2 - 2026-12-17
+
+### Changed
+
+- README: the example outputs that did not come from a real run (the alerts at the top, the check pass in Quick start, the config validation error, the webhook payload, the `--json` output and the `--summary` report) are replaced with the output of a real run against public sites (example.com, iana.org, httpbin.org and asimcreative.github.io). The new "Public sites" part of Sample output lists the config and how the runs were done.
+- README: the default `userAgent` is documented as `site-uptime-monitor/<version>` instead of a fixed `1.0.0`, and the `recovered` webhook event lists `previousError`.
+
 ## 1.0.1 - 2026-12-16
 
 ### Security
