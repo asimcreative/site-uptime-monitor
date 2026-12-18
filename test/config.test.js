@@ -5,6 +5,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { validateConfig, loadConfig, ConfigError, collectSecrets, expandEnv } from '../src/config.js';
+import { formatAlert } from '../src/messages.js';
+import { applyResult } from '../src/state.js';
 
 const TOKEN = '123456789:AAH-test_token_value_abcdefghijklmnop';
 
@@ -161,6 +163,20 @@ test('collectSecrets finds tokens, webhook URLs and header values', () => {
   for (const s of [TOKEN, 'https://discord.com/api/webhooks/1/xyz', 'https://hooks.example/in', 'key-123456', 'Bearer abcdef123', 's3cretpass']) {
     assert.ok(secrets.includes(s), `missing secret ${s}`);
   }
+});
+
+test('credentials in a site URL are kept for the request but never shown', () => {
+  const cfg = validateConfig({ sites: ['https://user:s3cretpass@a.example/health', { name: 'API', url: 'https://bob:pa%3Assword@b.example/' }] });
+  const [plain, named] = cfg.sites;
+  assert.equal(plain.url, 'https://a.example/health');
+  assert.equal(plain.name, 'https://a.example/health', 'the default name has no password either');
+  assert.equal(plain.requestUrl, 'https://user:s3cretpass@a.example/health');
+  assert.equal(named.url, 'https://b.example/');
+  assert.equal(named.requestUrl, 'https://bob:pa%3Assword@b.example/');
+  assert.ok(collectSecrets(cfg).includes('pa:ssword'));
+  const alert = formatAlert([applyResult(undefined, { ok: false, error: 'HTTP 500' }, { ...plain, failureThreshold: 1 }, Date.now()).event]);
+  assert.doesNotMatch(JSON.stringify(alert), /s3cretpass/);
+  assert.equal(validateConfig({ sites: ['https://a.example/'] }).sites[0].requestUrl, undefined);
 });
 
 test('the shipped sites.example.json is valid', async () => {

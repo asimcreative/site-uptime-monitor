@@ -314,7 +314,7 @@ These can go on each site, or in `defaults` to apply them to every site.
 
 | Key | Type | Default | Description |
 | --- | ---- | ------- | ----------- |
-| `url` | string | **required** | `http://` or `https://` URL. `https://user:pass@host/` becomes a Basic auth header. |
+| `url` | string | **required** | `http://` or `https://` URL. `https://user:pass@host/` becomes a Basic auth header; the user name and password are left out of the URL shown in alerts, the console, `--json` and the history file. |
 | `name` | string | the URL | Display name. It also identifies the site in the state file, so names must be unique. |
 | `method` | string | `"GET"` | `GET`, `HEAD`, `POST`, `PUT`, `PATCH`, `DELETE` or `OPTIONS`. |
 | `headers` | object | `{}` | Extra request headers. Merged with `defaults.headers`. |

@@ -113,10 +113,18 @@ function normalizeSite(raw, index, defaults, errors) {
     return null;
   }
 
+  // user:pass in the URL is only for the request. Everything that is shown or
+  // sent (names, alerts, tables, --json, history) uses the URL without them.
+  const shown = new URL(merged.url);
+  const hasCredentials = Boolean(shown.username || shown.password);
+  shown.username = '';
+  shown.password = '';
+  const url = hasCredentials ? shown.href : merged.url;
   const site = {
-    name: typeof merged.name === 'string' && merged.name.trim() ? merged.name.trim() : merged.url,
-    url: merged.url,
+    name: typeof merged.name === 'string' && merged.name.trim() ? merged.name.trim() : url,
+    url,
   };
+  if (hasCredentials) site.requestUrl = merged.url;
   const label = `${where} (${site.name})`;
 
   const method = typeof merged.method === 'string' ? merged.method.toUpperCase() : merged.method;
@@ -323,7 +331,8 @@ export function collectSecrets(config) {
   }
   for (const s of config.sites || []) {
     for (const v of Object.values(s.headers || {})) add(v);
-    const u = URL.canParse?.(s.url) ? new URL(s.url) : null;
+    const raw = s.requestUrl ?? s.url;
+    const u = URL.canParse?.(raw) ? new URL(raw) : null;
     if (u && u.password) add(decodeURIComponent(u.password));
   }
   return [...secrets];
