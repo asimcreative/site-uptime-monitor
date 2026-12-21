@@ -170,6 +170,12 @@ test('notifiers deliver the expected HTTP requests', async () => {
   assert.equal(JSON.parse(byPath['/hook'].body).data.events[0].site.url, 'https://shop.example');
 });
 
+test('webhook headers from the config replace the built-in ones', async () => {
+  const cfg = { type: 'webhook', url: `${server.url}/custom-headers`, headers: { 'Content-Type': 'application/vnd.acme+json' } };
+  await createNotifier(cfg).send(formatAlert([downEvent]));
+  assert.equal(server.requests.at(-1).headers['content-type'], 'application/vnd.acme+json');
+});
+
 test('console notifier writes to the given stream', async () => {
   const out = capture();
   await createNotifier({ type: 'console' }, { stream: out.stream }).send(formatAlert([recoveredEvent]));

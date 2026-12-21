@@ -1,6 +1,7 @@
 import { setTimeout as delay } from 'node:timers/promises';
 import { describeFetchError } from './check.js';
 import { DEFAULT_USER_AGENT } from './config.js';
+import { mergeHeaders } from './headers.js';
 import { redact } from './logger.js';
 
 /**
@@ -40,7 +41,7 @@ export async function postJson(url, payload, { headers = {}, timeoutMs = 10000, 
   try {
     res = await fetchImpl(url, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', 'user-agent': DEFAULT_USER_AGENT, ...headers },
+      headers: mergeHeaders({ 'content-type': 'application/json', 'user-agent': DEFAULT_USER_AGENT }, headers),
       body: JSON.stringify(payload),
       signal: AbortSignal.timeout(timeoutMs),
     });

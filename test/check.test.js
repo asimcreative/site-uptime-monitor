@@ -147,6 +147,14 @@ test('connection refused is reported, not thrown', async () => {
   assert.match(r.error, /Connection refused \(ECONNREFUSED\)/);
 });
 
+test('a header from the config replaces the built-in one in any letter case', async () => {
+  const headers = { 'User-Agent': 'acme-probe', ACCEPT: 'application/json' };
+  await checkSite(makeSite({ url: `${server.url}/echo`, headers }), { userAgent: 'test-agent' });
+  const req = server.requests.at(-1);
+  assert.equal(req.headers['user-agent'], 'acme-probe');
+  assert.equal(req.headers.accept, 'application/json');
+});
+
 test('method, headers and URL credentials are sent', async () => {
   const site = makeSite({ url: `${server.url.replace('http://', 'http://bob:pa%3Ass@')}/echo`, method: 'HEAD' });
   const r = await attemptOnce(site, { userAgent: 'ua' });

@@ -165,6 +165,14 @@ test('collectSecrets finds tokens, webhook URLs and header values', () => {
   }
 });
 
+test('a site header replaces the default one in any letter case', () => {
+  const cfg = validateConfig({
+    defaults: { headers: { 'x-team': 'ops', 'X-Env': 'prod' } },
+    sites: [{ url: 'https://a.example', headers: { 'X-Team': 'web' } }],
+  });
+  assert.deepEqual(cfg.sites[0].headers, { 'X-Team': 'web', 'X-Env': 'prod' });
+});
+
 test('credentials in a site URL are kept for the request but never shown', () => {
   const cfg = validateConfig({ sites: ['https://user:s3cretpass@a.example/health', { name: 'API', url: 'https://bob:pa%3Assword@b.example/' }] });
   const [plain, named] = cfg.sites;

@@ -8,6 +8,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 - A site URL with credentials (`https://user:pass@host/`) put the password into every alert sent to Telegram, Slack, Discord and webhooks, into the console table and `--json` output, and into the history and state files (an unnamed site is named after its URL). The credentials are now used only for the request's Basic auth header and left out of every URL that is shown or stored. An unnamed site with credentials gets a new name (its URL without them), so its state starts fresh once.
 
+### Fixed
+
+- A `User-Agent` or `Accept` header in `headers` was sent together with the built-in one (`site-uptime-monitor/1.0.3 (...), my-agent`) instead of replacing it. The same happened to `Content-Type` and `User-Agent` of a `webhook` notifier, and to a header set in both `defaults` and a site with different letter case. Header names are now compared without case and the most specific value wins.
+
 ## 1.0.3 - 2026-12-17
 
 ### Fixed
