@@ -202,3 +202,8 @@ test('the shipped sites.example.json is valid', async () => {
   assert.equal(cfg.sites.length, 5);
   assert.deepEqual(cfg.notifiers.map((n) => n.type), ['console', 'telegram', 'slack', 'discord', 'webhook']);
 });
+
+test('collectSecrets accepts a password with a plain % sign', () => {
+  const cfg = validateConfig({ sites: ['https://user:50%discount@a.example/'] });
+  assert.ok(collectSecrets(cfg).includes('50%discount'));
+});

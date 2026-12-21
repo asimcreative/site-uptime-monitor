@@ -1,5 +1,5 @@
 import { setTimeout as delay } from 'node:timers/promises';
-import { mergeHeaders } from './headers.js';
+import { decodeUserInfo, mergeHeaders } from './headers.js';
 
 /** Keyword checks only look at the first part of large pages. */
 export const MAX_BODY_BYTES = 2 * 1024 * 1024;
@@ -36,8 +36,8 @@ export function describeFetchError(err) {
 function splitCredentials(url, headers) {
   const u = new URL(url);
   if (!u.username && !u.password) return { url, headers };
-  const user = decodeURIComponent(u.username);
-  const pass = decodeURIComponent(u.password);
+  const user = decodeUserInfo(u.username);
+  const pass = decodeUserInfo(u.password);
   u.username = '';
   u.password = '';
   const hasAuth = Object.keys(headers).some((k) => k.toLowerCase() === 'authorization');
