@@ -3,7 +3,7 @@ import path from 'node:path';
 import { decodeUserInfo, mergeHeaders } from './headers.js';
 import { parseExpectedStatus } from './status-range.js';
 
-export const VERSION = '1.0.3';
+export const VERSION = '1.0.4';
 export const DEFAULT_USER_AGENT = `site-uptime-monitor/${VERSION} (+https://github.com/asimcreative/site-uptime-monitor)`;
 
 export const SITE_DEFAULTS = Object.freeze({
