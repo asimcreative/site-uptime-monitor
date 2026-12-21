@@ -11,6 +11,7 @@ All notable changes to this project are documented here. The format follows [Kee
 ### Fixed
 
 - A `User-Agent` or `Accept` header in `headers` was sent together with the built-in one (`site-uptime-monitor/1.0.3 (...), my-agent`) instead of replacing it. The same happened to `Content-Type` and `User-Agent` of a `webhook` notifier, and to a header set in both `defaults` and a site with different letter case. Header names are now compared without case and the most specific value wins.
+- A `%` that is not part of an escape in the user name or password of a site URL (`https://user:50%off@host/`) stopped the whole monitor with `URI malformed` before any site was checked. It is now used as it is.
 
 ## 1.0.3 - 2026-12-17
 

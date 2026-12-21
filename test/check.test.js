@@ -164,6 +164,13 @@ test('method, headers and URL credentials are sent', async () => {
   assert.equal(req.headers.authorization, `Basic ${Buffer.from('bob:pa:ss').toString('base64')}`);
 });
 
+test('a password with a plain % sign works', async () => {
+  const site = makeSite({ url: `${server.url.replace('http://', 'http://bob:50%off%21@')}/echo` });
+  const r = await attemptOnce(site, { userAgent: 'ua' });
+  assert.equal(r.ok, true);
+  assert.equal(server.requests.at(-1).headers.authorization, `Basic ${Buffer.from('bob:50%off!').toString('base64')}`);
+});
+
 test('describeFetchError falls back gracefully', () => {
   assert.equal(describeFetchError(new Error('boom')), 'boom');
   const err = new TypeError('fetch failed', { cause: Object.assign(new Error('x'), { code: 'ENOTFOUND' }) });

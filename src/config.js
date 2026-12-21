@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { mergeHeaders } from './headers.js';
+import { decodeUserInfo, mergeHeaders } from './headers.js';
 import { parseExpectedStatus } from './status-range.js';
 
 export const VERSION = '1.0.3';
@@ -334,7 +334,7 @@ export function collectSecrets(config) {
     for (const v of Object.values(s.headers || {})) add(v);
     const raw = s.requestUrl ?? s.url;
     const u = URL.canParse?.(raw) ? new URL(raw) : null;
-    if (u && u.password) add(decodeURIComponent(u.password));
+    if (u && u.password) add(decodeUserInfo(u.password));
   }
   return [...secrets];
 }
