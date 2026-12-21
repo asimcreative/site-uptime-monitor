@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
+import { mergeHeaders } from './headers.js';
 import { parseExpectedStatus } from './status-range.js';
 
 export const VERSION = '1.0.3';
@@ -106,7 +107,7 @@ function normalizeSite(raw, index, defaults, errors) {
   }
 
   const merged = { ...SITE_DEFAULTS, ...defaults, ...raw };
-  merged.headers = { ...(defaults.headers || {}), ...(raw.headers || {}) };
+  merged.headers = mergeHeaders(defaults.headers, raw.headers);
 
   if (!isHttpUrl(merged.url)) {
     errors.push(`${where}.url: must be an http:// or https:// URL (got ${JSON.stringify(merged.url)})`);

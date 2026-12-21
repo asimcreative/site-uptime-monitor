@@ -317,7 +317,7 @@ These can go on each site, or in `defaults` to apply them to every site.
 | `url` | string | **required** | `http://` or `https://` URL. `https://user:pass@host/` becomes a Basic auth header; the user name and password are left out of the URL shown in alerts, the console, `--json` and the history file. |
 | `name` | string | the URL | Display name. It also identifies the site in the state file, so names must be unique. |
 | `method` | string | `"GET"` | `GET`, `HEAD`, `POST`, `PUT`, `PATCH`, `DELETE` or `OPTIONS`. |
-| `headers` | object | `{}` | Extra request headers. Merged with `defaults.headers`. |
+| `headers` | object | `{}` | Extra request headers. Merged with `defaults.headers`; a header set here replaces the default or built-in one, also when the letter case differs. |
 | `body` | string | none | Request body for `POST`/`PUT`/`PATCH`/`DELETE`. |
 | `expectedStatus` | number, string or array | `"200-399"` | Accepted status codes: `200`, `"200-399"`, `"2xx"` or a mix, e.g. `[200, "3xx"]`. |
 | `contains` | string | none | Text that must appear in the response body. Case-sensitive. The first 2 MB are searched. |

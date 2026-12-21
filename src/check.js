@@ -1,4 +1,5 @@
 import { setTimeout as delay } from 'node:timers/promises';
+import { mergeHeaders } from './headers.js';
 
 /** Keyword checks only look at the first part of large pages. */
 export const MAX_BODY_BYTES = 2 * 1024 * 1024;
@@ -77,7 +78,7 @@ export async function attemptOnce(site, { fetchImpl = fetch, userAgent } = {}) {
 
   try {
     const baseHeaders = { 'user-agent': userAgent, accept: 'text/html,application/json;q=0.9,*/*;q=0.8' };
-    const target = splitCredentials(site.requestUrl ?? site.url, { ...baseHeaders, ...site.headers });
+    const target = splitCredentials(site.requestUrl ?? site.url, mergeHeaders(baseHeaders, site.headers));
 
     const res = await fetchImpl(target.url, {
       method: site.method,
