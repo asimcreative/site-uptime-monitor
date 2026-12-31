@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## 1.0.4 - 2026-12-21
 
+Published to npm as `@asimcreative/site-uptime-monitor`.
+
 ### Security
 
 - A site URL with credentials (`https://user:pass@host/`) put the password into every alert sent to Telegram, Slack, Discord and webhooks, into the console table and `--json` output, and into the history and state files (an unnamed site is named after its URL). The credentials are now used only for the request's Basic auth header and left out of every URL that is shown or stored. An unnamed site with credentials gets a new name (its URL without them), so its state starts fresh once.

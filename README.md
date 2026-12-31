@@ -3,10 +3,10 @@
 Site Uptime Monitor is a free, open-source Node.js command-line tool for freelancers, agencies and developers that checks a list of websites from cron, alerts you on Telegram, Slack, Discord or a webhook when a site goes down, and tells you the downtime when it comes back. Built by [Muhammad Asim Saleem](https://www.asimsaleem.dev).
 
 ```bash
-npm install -g github:asimcreative/site-uptime-monitor
+npm install -g @asimcreative/site-uptime-monitor
 ```
 
-[![CI](https://github.com/asimcreative/site-uptime-monitor/actions/workflows/ci.yml/badge.svg)](https://github.com/asimcreative/site-uptime-monitor/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE) ![Node.js 20+](https://img.shields.io/badge/node-%3E%3D20-339933?logo=node.js&logoColor=white) ![Dependencies: 0](https://img.shields.io/badge/dependencies-0-brightgreen)
+[![CI](https://github.com/asimcreative/site-uptime-monitor/actions/workflows/ci.yml/badge.svg)](https://github.com/asimcreative/site-uptime-monitor/actions/workflows/ci.yml) [![npm](https://img.shields.io/npm/v/@asimcreative/site-uptime-monitor.svg)](https://www.npmjs.com/package/@asimcreative/site-uptime-monitor) [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE) ![Node.js 20+](https://img.shields.io/badge/node-%3E%3D20-339933?logo=node.js&logoColor=white) ![Dependencies: 0](https://img.shields.io/badge/dependencies-0-brightgreen)
 
 **Keep an eye on dozens of client websites from one small config file. Get a message when a site goes down and another when it comes back, with the downtime. Nothing in between, so the alerts stay worth reading.**
 
@@ -100,16 +100,16 @@ FAIL 1/2  500   196 ms  Broken API            https://httpbin.org/status/500   H
 
 `FAIL 1/2` means the check failed once. The site is reported `DOWN` only if the next run fails too, because the default `failureThreshold` is 2.
 
-To get a `site-uptime-monitor` command instead of `node bin/monitor.js`, install it from GitHub:
+To get a `site-uptime-monitor` command instead of `node bin/monitor.js`, install it from npm:
 
 ```bash
-npm install -g github:asimcreative/site-uptime-monitor
+npm install -g @asimcreative/site-uptime-monitor
 site-uptime-monitor --config sites.json
 # or run it once without installing
-npx github:asimcreative/site-uptime-monitor --config sites.json
+npx @asimcreative/site-uptime-monitor --config sites.json
 ```
 
-It is not on the npm registry yet, so npm installs it straight from GitHub. Do not run `npm install -g site-uptime-monitor`: this project does not own that name on the registry, so it could install someone else's package.
+The package name is scoped, `@asimcreative/site-uptime-monitor`; the command it installs is `site-uptime-monitor`.
 
 ## Sample output
 
@@ -651,7 +651,7 @@ The files are written atomically (temp file plus rename). A corrupt state or his
 ## Using it as a library
 
 ```js
-import { validateConfig, runChecks, createNotifier } from 'site-uptime-monitor';
+import { validateConfig, runChecks, createNotifier } from '@asimcreative/site-uptime-monitor';
 
 const config = validateConfig({ sites: ['https://example.com'], notifiers: [] });
 const result = await runChecks(config, {
