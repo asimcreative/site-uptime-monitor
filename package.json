@@ -1,5 +1,5 @@
 {
-  "name": "site-uptime-monitor",
+  "name": "@asimcreative/site-uptime-monitor",
   "version": "1.0.4",
   "description": "Zero-dependency website uptime monitor for cron: checks many sites, alerts only on state changes (DOWN / RECOVERED) via Telegram, Slack, Discord or webhooks.",
   "type": "module",
@@ -8,7 +8,8 @@
   },
   "main": "src/index.js",
   "exports": {
-    ".": "./src/index.js"
+    ".": "./src/index.js",
+    "./package.json": "./package.json"
   },
   "files": [
     "bin/",
@@ -25,21 +26,25 @@
   "engines": {
     "node": ">=20"
   },
+  "publishConfig": {
+    "access": "public"
+  },
   "keywords": [
     "uptime",
     "monitor",
     "monitoring",
     "website",
-    "cron",
     "healthcheck",
     "telegram",
     "slack",
     "discord",
-    "webhook",
     "alerts",
     "cli"
   ],
-  "author": "Muhammad Asim Saleem (https://www.asimsaleem.dev)",
+  "author": {
+    "name": "Muhammad Asim Saleem",
+    "url": "https://www.asimsaleem.dev"
+  },
   "license": "MIT",
   "homepage": "https://github.com/asimcreative/site-uptime-monitor#readme",
   "repository": {
